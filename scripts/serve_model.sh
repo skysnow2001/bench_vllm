@@ -14,7 +14,7 @@
 #   HOST PORT      bind address           (default: 0.0.0.0:8000)
 #   TP PP          tensor / pipeline parallel size (default: 1 / 1)
 #   MAX_MODEL_LEN  context length         (default: 8192)
-#   GPU_MEM_UTIL   gpu memory fraction    (default: 0.92)
+#   GPU_MEM_UTIL   gpu memory fraction    (default: 0.6)
 #   DTYPE          weight dtype           (default: auto)
 #   KV_CACHE_DTYPE kv-cache dtype         (default: auto)
 #   ENFORCE_EAGER  1 disables torch.compile / CUDA graphs (default: 0)
@@ -59,7 +59,7 @@ TP="${TP:-1}"
 # desired TP. Total GPUs used = PP * TP.
 PP="${PP:-1}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-8192}"
-GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.92}"
+GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.6}"
 DTYPE="${DTYPE:-auto}"
 KV_CACHE_DTYPE="${KV_CACHE_DTYPE:-auto}"
 

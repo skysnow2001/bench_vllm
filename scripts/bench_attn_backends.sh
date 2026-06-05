@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compare ROCM_AITER_UNIFIED_ATTN vs ROCM_ATTN on both models.
 #
-# Runs the full benchmark matrix (4 concurrency × 3 IO sizes × 100 prompts)
+# Runs the full benchmark matrix (3 concurrency × 3 IO sizes × 20 prompts)
 # for each (model, backend) combination — 4 passes total:
 #
 #   1. Qwen3-1.7B   + ROCM_AITER_UNIFIED_ATTN

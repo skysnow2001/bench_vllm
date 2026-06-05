@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # All-in-one: serve Qwen3-1.7B → benchmark → teardown.
 #
-# Runs 12 benchmark passes (4 concurrency × 3 input/output sizes), 100
+# Runs 9 benchmark passes (3 concurrency × 3 input/output sizes), 20
 # prompts each. Results land in /app/results/.
 #
 # Usage:
@@ -27,8 +27,8 @@ TP="${TP:-1}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-8192}"
 
 # ── benchmark matrix ───────────────────────────────────────────────────
-NUM_PROMPTS=100
-CONCURRENCIES=(1 4 8 16)
+NUM_PROMPTS=20
+CONCURRENCIES=(1 2 4)
 IO_PAIRS=("1024 1024" "2048 2048" "4096 4096")
 
 # ── paths ──────────────────────────────────────────────────────────────
@@ -109,7 +109,23 @@ result_files=()
 for io in "${IO_PAIRS[@]}"; do
     read -r IN_LEN OUT_LEN <<< "$io"
     for conc in "${CONCURRENCIES[@]}"; do
-        RESULT_NAME="${SERVED_NAME}_np${NUM_PROMPTS}_conc${conc}_in${IN_LEN}_out${OUT_LEN}_${TS}.json"
+        BACKEND_TAG="${ATTN_BACKEND:-ROCM_AITER_UNIFIED_ATTN}"
+        RESULT_NAME="${SERVED_NAME}_${BACKEND_TAG}_np${NUM_PROMPTS}_conc${conc}_in${IN_LEN}_out${OUT_LEN}_${TS}.json"
+
+        # Resume support: if a prior result for this exact combo already
+        # exists (any timestamp) and had successful requests, skip it.
+        # Glob-based (not `ls`) so an empty match can't trip `set -e`; the
+        # last assigned match wins (ISO timestamps sort ascending = latest).
+        existing=""
+        for cand in "$RESULTS_DIR/${SERVED_NAME}_${BACKEND_TAG}_np${NUM_PROMPTS}_conc${conc}_in${IN_LEN}_out${OUT_LEN}_"*.json; do
+            [[ -e "$cand" ]] && existing="$cand"
+        done
+        if [[ -n "$existing" ]] && \
+           [[ "$(python3 -c "import json;print(json.load(open('$existing')).get('completed',0))" 2>/dev/null)" -gt 0 ]]; then
+            echo "[qwen3-1.7b] skip in=${IN_LEN} out=${OUT_LEN} conc=${conc} (already done: $(basename "$existing"))"
+            result_files+=("$existing")
+            continue
+        fi
 
         echo
         echo "================================================================"
@@ -127,10 +143,11 @@ for io in "${IO_PAIRS[@]}"; do
             --num-prompts "$NUM_PROMPTS" \
             --request-rate inf \
             --max-concurrency "$conc" \
-            --num-warmups 10 \
+            --num-warmups 5 \
             --ignore-eos \
             --percentile-metrics 'ttft,tpot,itl,e2el' \
             --metric-percentiles '50,90,95,99' \
+            --metadata attn_backend="$BACKEND_TAG" \
             --save-result \
             --result-dir "$RESULTS_DIR" \
             --result-filename "$RESULT_NAME" || true
